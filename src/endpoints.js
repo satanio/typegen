@@ -17,7 +17,7 @@ export function generateEndpoints(
 	renderModule
 ) {
 	const endpoints = extractEndpoints(openapiDoc)
-		.sort((a, b) => a.path.localeCompare(b.path))
+		.sort((a, b) => b.path.localeCompare(a.path))
 		.map(({ operation, path, method }) =>
 			generateEndpoint(method, path, operation, renderEach)
 		)
