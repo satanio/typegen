@@ -1,3 +1,65 @@
+# Typegen (fork)
+
+Fork of [`@adbros/typegen`](https://github.com/adbrosaci/typegen) 3.1.1 (MIT, original licence kept). On top of upstream it fixes type gaps and adds Zod schemas, branded IDs and a typed client with TanStack Query options. Every change in `src/` is marked `// fork:`.
+
+## What the fork changes
+
+**Fixes in the type generator**
+- Properties not listed in `required` are optional (`?`).
+- The response type comes from the first 2xx, so `201` creates are typed.
+- An `enum` is typed by its values, with or without `type`.
+- A parent's `required` applies to inline `allOf` members; `properties` without `type` is an object.
+- Path-level parameters are no longer dropped when `components.parameters` exists.
+- Query parameter names are kept whole (upstream turned `stock_type` into `stock`), and optional ones are no longer typed `| null`.
+- Path parameter types get their namespace (a `$ref`'d or branded path param was unresolved).
+- Namespace imports are emitted only when used (`noUnusedLocals`).
+
+**New**
+- `x-brand: OrderId` on a schema → `Brand<string, 'OrderId'>`, exported from `schemas.ts`.
+- `zod: true` in the config → `zod.ts`, Zod 4 schemas for `components.schemas`, each declared `z.ZodType<s.Name>` so `tsc` proves it matches the generated type. Cycles go through `z.lazy`. The barrel exports it as the `zod` namespace.
+- `renderEach` also gets `operationId`, `successStatus`, `pathParams`, `requestSchemaName`, `responseSchemaName` and the raw `operation`.
+- `@satanio/typegen/client`: `createClientRenderer({ runtimeModule, queryModule? })` is a ready-made `endpoints` config. For each operation it renders a typed function, plus `queryOptions` (GET) or `mutationOptions` (POST/PUT/PATCH/DELETE). `queryModule` defaults to `@tanstack/vue-query`; `@tanstack/react-query` has the same helpers.
+- `@satanio/typegen/runtime`: `createApiCall(send)` builds the `apiCall` that generated functions use. `$ref`'d JSON request bodies are validated before sending, responses after arrival; failures throw `ApiValidationError`. You supply `send`, so any HTTP client works.
+- CLI: `typegen path/to/typegen.config.mjs`; relative paths resolve against the config's folder.
+
+### Client example
+
+```js
+// typegen.config.mjs
+import { createClientRenderer } from '@satanio/typegen/client';
+
+export default {
+  inputDoc: 'openapi.yaml',
+  outputDir: 'src/api',
+  zod: true,
+  endpoints: createClientRenderer({ runtimeModule: '@/api-runtime' }),
+};
+```
+
+```ts
+// src/api-runtime.ts
+import { ofetch } from 'ofetch';
+import { createApiCall } from '@satanio/typegen/runtime';
+export type { CallOptions } from '@satanio/typegen/runtime';
+
+export const apiCall = createApiCall((url, method, body, { signal }) =>
+  ofetch(url, { method, body, signal })
+);
+```
+
+```ts
+const { data } = useQuery(getOrderQueryOptions({ path: { id } }));
+const save = useMutation({ ...updateOrderMutationOptions(), onSuccess });
+```
+
+Limits: OpenAPI 3.0 only (3.1 type arrays are not supported). The Zod generator covers object, required, nullable, enum, array, `$ref`, `allOf`, `oneOf`, `additionalProperties` and the formats `uuid`, `date-time`, `date`, `email` and `uri`; anything else becomes `z.unknown()` with a warning. Tests: `npm test` (Node ≥ 22.18).
+
+Install from GitHub: `npm install --save-dev github:satanio/typegen#<commit>`.
+
+---
+
+The upstream README follows.
+
 # Typegen
 
 A simple generator of TypeScript types from OpenAPI docs.
