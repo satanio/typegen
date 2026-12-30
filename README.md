@@ -1,6 +1,4 @@
-# Typegen (fork)
-
-Fork of [`@adbros/typegen`](https://github.com/adbrosaci/typegen) 3.1.1 (MIT, original licence kept). On top of upstream it fixes type gaps and adds Zod schemas, branded IDs and a typed client with TanStack Query options. Every change in `src/` is marked `// fork:`.
+# Typegen 
 
 ## What the fork changes
 
