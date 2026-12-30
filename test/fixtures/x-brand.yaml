@@ -1,0 +1,172 @@
+# Fixture for the fork's features:
+# `x-brand` on ID properties and ID path parameters, plus shared `components.parameters`.
+openapi: 3.0.0
+info:
+  title: x-brand fixture
+  version: '1'
+paths:
+  /api/production-lines:
+    get:
+      operationId: getProductionLines
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - name: stock_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [line, shelves]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetProductionLinesResponse'
+    post:
+      operationId: createProductionLine
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductionLineRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateProductionLineResponse'
+  /api/production-lines/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          x-brand: ProductionLineId
+    get:
+      operationId: getProductionLine
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionLine'
+    put:
+      operationId: updateProductionLine
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductionLineRequest'
+      responses:
+        '204':
+          description: Updated
+    delete:
+      operationId: deleteProductionLine
+      responses:
+        '200':
+          description: Deleted
+components:
+  parameters:
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+  schemas:
+    ProductionLine:
+      type: object
+      required: [id, name, status, privileges]
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-brand: ProductionLineId
+        name:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+          nullable: true
+          x-brand: WarehouseId
+        status:
+          type: string
+          enum: [active, inactive]
+        privileges:
+          type: array
+          items:
+            enum: [view, edit]
+        createdAt:
+          type: string
+          format: date-time
+    ProductionLineDetail:
+      type: object
+      required: [machines]
+      allOf:
+        - $ref: '#/components/schemas/ProductionLine'
+        - type: object
+          properties:
+            machines:
+              type: array
+              items:
+                $ref: '#/components/schemas/Machine'
+    Machine:
+      type: object
+      required: [id, line]
+      properties:
+        id:
+          type: string
+          x-brand: MachineId
+        line:
+          $ref: '#/components/schemas/LineRef'
+    LineRef:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          x-brand: ProductionLineId
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Machine'
+    GetProductionLinesResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductionLine'
+        total:
+          type: integer
+    CreateProductionLineRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        warehouseId:
+          type: string
+          nullable: true
+          x-brand: WarehouseId
+    CreateProductionLineResponse:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-brand: ProductionLineId
