@@ -25,8 +25,12 @@ export function generateParamTypes(openapiDoc, schemasGenerated) {
 		return null;
 	}
 
+	// fork: import the schemas only when a param refers to one (`noUnusedLocals`).
+	const usesSchemas = aliases.some(alias =>
+		new RegExp(`\\b${NAMESPACE_SCHEMAS}\\.`).test(alias)
+	);
 	const output = [
-		...(schemasGenerated
+		...(schemasGenerated && usesSchemas
 			? [generateImport(NAMESPACE_SCHEMAS, MODULE_NAME_SCHEMAS)]
 			: []),
 		...aliases,
@@ -51,11 +55,14 @@ function generateTypeAlias(typeName, params) {
 }
 
 function generateProperty(name, schema, required) {
-	const extendedSchema = required ? schema : { ...schema, nullable: true };
-	const type = generateType(extendedSchema, NAMESPACE_SCHEMAS);
+	// fork: upstream also added `| null` to optional params; ofetch drops `undefined` but
+	// would send `null` as the string "null".
+	const type = generateType(schema, NAMESPACE_SCHEMAS);
 	return `${name}${required ? '' : '?'}: ${type};`;
 }
 
+// fork: upstream kept only the leading camelCase run of a name (`stock_type` became
+// `stock`, `filter[name]` became `filter`); quote anything that is not an identifier.
 function sanitizeParamName(name) {
-	return name.match(/^[a-z]+(?:[A-Z][a-z]*)*/)?.[0] ?? `'${name}'`;
+	return /^[A-Za-z_$][\w$]*$/.test(name) ? name : `'${name}'`;
 }

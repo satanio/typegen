@@ -19,8 +19,10 @@ export function preprocessOpenapiDoc(openapiDoc) {
 		return { ...openapiDoc, paths: pathsWithoutSharedParams };
 	}
 
+	// fork: upstream mapped `resolvedPaths` here, dropping path-level parameters
+	// whenever `components.parameters` existed.
 	const pathsWithResolvedParams = mapRecord(
-		resolvedPaths,
+		pathsWithoutSharedParams,
 		resolveParamsInPathItem(openapiDoc)
 	);
 

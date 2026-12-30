@@ -19,6 +19,7 @@ export const MODULE_NAME_BARREL = 'index';
 export const MODULE_NAME_ENDPOINTS = 'endpoints';
 export const MODULE_NAME_PARAMS = 'params';
 export const MODULE_NAME_SCHEMAS = 'schemas';
+export const MODULE_NAME_ZOD = 'zod';
 
 export function byEntryKey([key1], [key2]) {
 	return key1.localeCompare(key2);
@@ -67,14 +68,24 @@ export function generateParamsTypeName(method, path) {
 
 export function generateType(schema, namespace = null) {
 	const genChildType = subSchema => generateType(subSchema, namespace);
+	const qualify = name => (namespace != null ? `${namespace}.${name}` : name);
+
+	if (schema === true || schema == null) {
+		return 'unknown';
+	}
 
 	if (schema.nullable) {
 		return `(${genChildType({ ...schema, nullable: false })} | null)`;
 	}
 
+	// fork: `x-brand: ProductionLineId` turns a primitive into a branded type.
+	if (typeof schema['x-brand'] === 'string') {
+		const { 'x-brand': brandName, ...rest } = schema;
+		return `${qualify(BRAND_TYPE_NAME)}<${genChildType(rest)}, '${brandName}'>`;
+	}
+
 	if ('$ref' in schema) {
-		const name = schema.$ref.split('/').at(-1);
-		return namespace != null ? `${namespace}.${name}` : name;
+		return qualify(schema.$ref.split('/').at(-1));
 	}
 
 	if ('oneOf' in schema) {
@@ -82,33 +93,60 @@ export function generateType(schema, namespace = null) {
 	}
 
 	if ('allOf' in schema) {
-		return `(${schema.allOf.map(genChildType).join(' & ')})`;
+		// fork: a parent's `required` applies to properties declared in its inline allOf members.
+		const members = schema.allOf.map(member =>
+			schema.required != null && !('$ref' in member)
+				? {
+						...member,
+						required: [
+							...(member.required ?? []),
+							...schema.required,
+						],
+				  }
+				: member
+		);
+		return `(${members.map(genChildType).join(' & ')})`;
 	}
 
-	switch (schema.type) {
+	// fork: an enum is typed by its values, whether or not it declares a `type`.
+	if (Array.isArray(schema.enum)) {
+		return `(${schema.enum.map(o => JSON.stringify(o)).join(' | ')})`;
+	}
+
+	// fork: `properties` without `type` is still an object (common in allOf members).
+	const type = schema.type ?? ('properties' in schema ? 'object' : undefined);
+
+	switch (type) {
 		case 'null':
 		case 'number':
 		case 'boolean':
-			return schema.type;
+			return type;
 
 		case 'integer':
 			return 'number';
 
 		case 'string':
-			return 'enum' in schema
-				? `(${schema.enum.map(o => `'${o}'`).join(' | ')})`
-				: 'string';
+			return 'string';
 
 		case 'object':
-			if ('additionalProperties' in schema) {
+			if (
+				'additionalProperties' in schema &&
+				schema.additionalProperties !== false
+			) {
 				const type = genChildType(schema.additionalProperties);
 				return `Record<string, ${type}>`;
 			}
 
+			const required = new Set(schema.required ?? []);
 			const properties = Object.entries(schema.properties ?? {})
 				.sort(byEntryKey)
 				.map(([propKey, propSchema]) =>
-					generateProperty(propKey, propSchema, genChildType)
+					generateProperty(
+						propKey,
+						propSchema,
+						genChildType,
+						required.has(propKey)
+					)
 				)
 				.join(' ');
 
@@ -124,6 +162,8 @@ export function generateType(schema, namespace = null) {
 	}
 }
 
+export const BRAND_TYPE_NAME = 'Brand';
+
 export function mapRecord(record, mapper) {
 	return Object.fromEntries(
 		Object.entries(record).map(([key, value]) => [key, mapper(value, key)])
@@ -133,7 +173,8 @@ export function mapRecord(record, mapper) {
 const PRINT_WIDTH_DEFAULT = 80;
 const PRINT_WIDTH_LARGE = 1000;
 
-function generateProperty(key, schema, genType) {
-	const property = `'${key}': ${genType(schema)};`;
+// fork: properties not listed in `required` are optional.
+function generateProperty(key, schema, genType, required) {
+	const property = `'${key}'${required ? '' : '?'}: ${genType(schema)};`;
 	return schema.deprecated ? `/** @deprecated */ ${property}` : property;
 }

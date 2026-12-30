@@ -27,11 +27,13 @@ export function generateEndpoints(
 		return null;
 	}
 
+	// fork: import a namespace only when the rendered code uses it (`noUnusedLocals`).
+	const rendered = endpoints.join('\n');
 	const imports = [
-		...(schemasGenerated
+		...(schemasGenerated && new RegExp(`\\b${NAMESPACE_SCHEMAS}\\.`).test(rendered)
 			? [generateImport(NAMESPACE_SCHEMAS, MODULE_NAME_SCHEMAS)]
 			: []),
-		...(paramsGenerated
+		...(paramsGenerated && new RegExp(`\\b${NAMESPACE_PARAMS}\\.`).test(rendered)
 			? [generateImport(NAMESPACE_PARAMS, MODULE_NAME_PARAMS)]
 			: []),
 	];
@@ -53,6 +55,8 @@ function generateEndpoint(method, path, operation, render) {
 	const { parameters = [] } = operation;
 	const pathParams = parameters.filter(param => param.in === 'path');
 	const queryParams = parameters.filter(param => param.in === 'query');
+	// fork: upstream only looked at `200`; take the first 2xx (201 for creates).
+	const [successStatus, successResponse] = findSuccessResponse(operation);
 
 	return render({
 		method,
@@ -64,14 +68,40 @@ function generateEndpoint(method, path, operation, render) {
 				? generateBodyType(operation.requestBody)
 				: 'unknown',
 		responseType:
-			operation.responses?.['200'] != null
-				? generateBodyType(operation.responses['200'])
+			successResponse != null
+				? generateBodyType(successResponse)
 				: 'unknown',
 		paramsExpected: queryParams.length > 0,
 		paramsRequired: queryParams.some(({ required }) => required),
 		bodyExpected: operation.requestBody != null,
-		bodyReturned: operation.responses?.['200']?.content != null,
+		bodyReturned: successResponse?.content != null,
+		// fork: extra input so renderEach can build a client, not only a type map.
+		operationId: operation.operationId ?? null,
+		successStatus,
+		pathParams: pathParams.map(({ name, schema }) => ({
+			name,
+			type: generateType(schema, NAMESPACE_SCHEMAS),
+		})),
+		requestSchemaName: refName(
+			operation.requestBody?.content?.['application/json']?.schema
+		),
+		responseSchemaName: refName(
+			successResponse?.content?.['application/json']?.schema
+		),
+		operation,
 	});
+}
+
+function findSuccessResponse(operation) {
+	return (
+		Object.entries(operation.responses ?? {})
+			.filter(([status]) => /^2\d\d$/.test(status))
+			.sort(([a], [b]) => a.localeCompare(b))[0] ?? [null, null]
+	);
+}
+
+function refName(schema) {
+	return schema?.$ref?.split('/').at(-1) ?? null;
 }
 
 function generatePathType(path, params) {
@@ -88,7 +118,11 @@ function generatePathType(path, params) {
 
 function generatePathSegment(params) {
 	const outputTypeByParam = Object.fromEntries(
-		params.map(({ name, schema }) => [name, generateType(schema)])
+		// fork: upstream omitted the namespace, so a $ref or branded param type was unresolved.
+		params.map(({ name, schema }) => [
+			name,
+			generateType(schema, NAMESPACE_SCHEMAS),
+		])
 	);
 
 	return segment => {

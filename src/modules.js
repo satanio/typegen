@@ -4,20 +4,34 @@ import {
 	MODULE_NAME_ENDPOINTS,
 	MODULE_NAME_PARAMS,
 	MODULE_NAME_SCHEMAS,
+	MODULE_NAME_ZOD,
 } from './common.js';
 
 import { generateEndpoints } from './endpoints.js';
 import { generateParamTypes } from './params.js';
 import { preprocessOpenapiDoc } from './preprocess.js';
 import { generateSchemaTypes } from './schemas.js';
+import { generateZodSchemas } from './zod.js';
 
-export function generateModules(rawOpenapiDoc, endpointsConfig = null) {
+export function generateModules(
+	rawOpenapiDoc,
+	endpointsConfig = null,
+	{ zod = false, onUnsupported } = {}
+) {
 	const openapiDoc = preprocessOpenapiDoc(rawOpenapiDoc);
 	const modules = new Map();
 
 	const schemasModule = generateSchemaTypes(openapiDoc);
 	if (schemasModule != null) {
 		modules.set(MODULE_NAME_SCHEMAS, schemasModule);
+	}
+
+	// fork: own Zod generator, enabled with `zod: true` in the config.
+	if (zod) {
+		const zodModule = generateZodSchemas(openapiDoc, { onUnsupported });
+		if (zodModule != null) {
+			modules.set(MODULE_NAME_ZOD, zodModule);
+		}
 	}
 
 	const paramsModule = generateParamTypes(openapiDoc, schemasModule != null);
@@ -51,7 +65,12 @@ export function generateModules(rawOpenapiDoc, endpointsConfig = null) {
 function generateBarrel(moduleNames) {
 	const exports = moduleNames
 		.sort()
-		.map(name => `export * from './${name}';`)
+		// fork: Zod consts share their names with the types; export them as a namespace.
+		.map(name =>
+			name === MODULE_NAME_ZOD
+				? `export * as zod from './${name}';`
+				: `export * from './${name}';`
+		)
 		.join('\n');
 
 	return `${MODULE_HEADER}\n${exports}\n`;

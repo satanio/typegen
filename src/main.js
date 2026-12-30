@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'fs/promises';
-import { resolve } from 'path';
+import { mkdir, readFile, writeFile } from 'fs/promises';
+import { dirname, resolve } from 'path';
+import { pathToFileURL } from 'url';
 import { parse } from 'yaml';
 
 import { generateModules } from './modules.js';
@@ -7,9 +8,12 @@ import { generateModules } from './modules.js';
 const CONFIG_FILENAME = 'typegen.config.mjs';
 
 export async function main() {
-	const configPath = `${process.cwd()}/${CONFIG_FILENAME}`;
+	// fork: `typegen path/to/typegen.config.mjs`; relative paths in the config are resolved
+	// against the config's directory, not the working directory.
+	const configPath = resolve(process.argv[2] ?? CONFIG_FILENAME);
+	const configDir = dirname(configPath);
 	console.log(`Importing config from ${configPath}`);
-	const { default: config } = await import(configPath);
+	const { default: config } = await import(pathToFileURL(configPath).href);
 
 	if (config.hooks?.before != null) {
 		console.log('Running before-hook');
@@ -17,15 +21,20 @@ export async function main() {
 	}
 
 	console.log('Loading OpenAPI doc');
-	const openapiYaml = await readFile(resolve(config.inputDoc), 'utf-8');
+	const openapiYaml = await readFile(resolve(configDir, config.inputDoc), 'utf-8');
 	const openapiDoc = parse(openapiYaml);
 
 	console.log('Generating modules');
-	const modulesMap = generateModules(openapiDoc, config.endpoints ?? null);
+	const modulesMap = generateModules(openapiDoc, config.endpoints ?? null, {
+		zod: config.zod ?? false,
+		onUnsupported: message => console.warn(`zod: ${message}`),
+	});
 
+	const outputDir = resolve(configDir, config.outputDir);
+	await mkdir(outputDir, { recursive: true });
 	await Promise.all(
 		Array.from(modulesMap, async ([name, content]) => {
-			const modulePath = resolve(config.outputDir, `${name}.ts`);
+			const modulePath = resolve(outputDir, `${name}.ts`);
 			console.log(`Writing ${modulePath}`);
 			await writeFile(modulePath, content);
 		})
