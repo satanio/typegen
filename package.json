@@ -1,26 +1,50 @@
 {
   "type": "module",
-  "name": "@adbros/typegen",
-  "version": "3.1.1",
-  "description": "A simple generator of TypeScript types from OpenAPI docs",
-  "author": "Adbros",
+  "name": "@satanio/typegen",
+  "version": "4.0.0",
+  "description": "Fork of @adbros/typegen: TypeScript types, Zod schemas and a typed TanStack Query client from OpenAPI 3.0 docs",
+  "author": "Adbros (original), satanio (fork)",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/adbrosaci/typegen.git"
+    "url": "git+https://github.com/satanio/typegen.git"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "scripts": {
-    "format": "prettier --write \"src/**/*\"",
-    "release": "bumpp && npm publish"
+    "format": "prettier --write \"src/**/*\" \"runtime/**/*\"",
+    "test": "node --test test/*.test.js"
   },
   "bin": {
     "typegen": "bin/typegen.js"
   },
+  "exports": {
+    "./client": "./src/client.js",
+    "./runtime": {
+      "types": "./runtime/index.d.ts",
+      "default": "./runtime/index.js"
+    }
+  },
+  "files": [
+    "bin",
+    "src",
+    "runtime"
+  ],
   "dependencies": {
-    "prettier": "^2.8.8",
-    "yaml": "^2.5.0"
+    "prettier": "2.8.8",
+    "yaml": "2.8.1"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   },
   "devDependencies": {
-    "bumpp": "^9.10.1"
+    "typescript": "5.6.3",
+    "zod": "4.6.6"
   }
 }
