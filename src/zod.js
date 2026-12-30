@@ -1,7 +1,7 @@
 // fork: not part of upstream typegen. Generates Zod 4 schemas from `components.schemas`
-// for an OpenAPI 3.0 subset: object, required, nullable, enum (with or
-// without `type`), array, $ref, allOf, oneOf, additionalProperties, a few string
-// formats, and `x-brand`. Anything else becomes `z.unknown()` and is reported.
+// for an OpenAPI 3.0 / 3.1 subset: object, required, nullable, enum (with or without
+// `type`), array, tuple (`prefixItems`), $ref, allOf, oneOf, anyOf, additionalProperties,
+// a few string formats, and `x-brand`. Anything else becomes `z.unknown()` and is reported.
 //
 // Every schema is annotated `z.ZodType<s.Name>`, so `tsc` proves that what Zod parses
 // is exactly the type typegen generated: the two generators check each other.
@@ -81,6 +81,10 @@ function toZod(schema, ctx, path = ctx.name) {
 		return `z.union([${schema.oneOf.map((s, i) => child(s, `oneOf[${i}]`)).join(', ')}])`;
 	}
 
+	if ('anyOf' in schema) {
+		return `z.union([${schema.anyOf.map((s, i) => child(s, `anyOf[${i}]`)).join(', ')}])`;
+	}
+
 	if ('allOf' in schema) {
 		const members = schema.allOf.map((member, i) =>
 			child(
@@ -119,8 +123,18 @@ function toZod(schema, ctx, path = ctx.name) {
 			return 'z.boolean()';
 		case 'null':
 			return 'z.null()';
-		case 'array':
-			return `z.array(${'items' in schema ? child(schema.items, '[]') : 'z.unknown()'})`;
+		case 'array': {
+			if (Array.isArray(schema.prefixItems)) {
+				const members = schema.prefixItems.map((s, i) => child(s, `[${i}]`));
+				const rest =
+					schema.items != null && schema.items !== false
+						? `, ${child(schema.items, '[...]')}`
+						: '';
+				return `z.tuple([${members.join(', ')}]${rest})`;
+			}
+			const items = 'items' in schema && schema.items !== false;
+			return `z.array(${items ? child(schema.items, '[]') : 'z.unknown()'})`;
+		}
 		case 'object': {
 			if ('additionalProperties' in schema && schema.additionalProperties !== false) {
 				return `z.record(z.string(), ${child(schema.additionalProperties, '{}')})`;

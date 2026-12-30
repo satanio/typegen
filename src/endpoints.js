@@ -140,9 +140,9 @@ function generateParamsType(method, path, queryParams) {
 }
 
 function generateBodyType(body) {
-	const isBlobType =
-		body?.content?.['application/octet-stream']?.schema?.format ===
-		'binary';
+	// fork: 3.0 marks binary with `format: binary`; 3.1 drops it (empty schema or
+	// `contentMediaType`). Any octet-stream body is a Blob.
+	const isBlobType = body?.content?.['application/octet-stream'] != null;
 	const schema = body?.content?.['application/json']?.schema;
 	return isBlobType
 		? 'Blob'

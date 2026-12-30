@@ -92,6 +92,11 @@ export function generateType(schema, namespace = null) {
 		return `(${schema.oneOf.map(genChildType).join(' | ')})`;
 	}
 
+	// fork: `anyOf` is a union too (TypeScript can't express "at least one of").
+	if ('anyOf' in schema) {
+		return `(${schema.anyOf.map(genChildType).join(' | ')})`;
+	}
+
 	if ('allOf' in schema) {
 		// fork: a parent's `required` applies to properties declared in its inline allOf members.
 		const members = schema.allOf.map(member =>
@@ -153,7 +158,15 @@ export function generateType(schema, namespace = null) {
 			return `{ ${properties} }`;
 
 		case 'array':
-			return 'items' in schema
+			// fork: OpenAPI 3.1 tuples; `items` (unless false) types the rest.
+			if (Array.isArray(schema.prefixItems)) {
+				const members = schema.prefixItems.map(genChildType);
+				if (schema.items != null && schema.items !== false) {
+					members.push(`...${genChildType(schema.items)}[]`);
+				}
+				return `[${members.join(', ')}]`;
+			}
+			return 'items' in schema && schema.items !== false
 				? `${genChildType(schema.items)}[]`
 				: 'unknown[]';
 

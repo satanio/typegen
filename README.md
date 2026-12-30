@@ -1,6 +1,6 @@
 # typegen
 
-Generate TypeScript from an OpenAPI 3.0 document: types for every schema, Zod schemas that match them exactly, branded ID types, and a typed client with TanStack Query options.
+Generate TypeScript from an OpenAPI 3.0 or 3.1 document: types for every schema, Zod schemas that match them exactly, branded ID types, and a typed client with TanStack Query options.
 
 ```ts
 const { data } = useQuery(getOrderQueryOptions({ path: { id } })) // data: Order | undefined
@@ -90,7 +90,7 @@ Run it again whenever the OpenAPI document changes, and commit the output.
 
 | Option | Required | Description |
 |---|---|---|
-| `inputDoc` | yes | Path to the OpenAPI 3.0 document (YAML or JSON) |
+| `inputDoc` | yes | Path to the OpenAPI 3.0 or 3.1 document (YAML or JSON) |
 | `outputDir` | yes | Folder for the generated files; it's created if missing |
 | `zod` | no | `true` to generate `zod.ts`. Constructs it can't express become `z.unknown()`, with a warning |
 | `endpoints` | no | `{ renderEach, renderModule }` to generate `endpoints.ts`: either `createClientRenderer(...)` or your own (see below) |
@@ -205,7 +205,7 @@ endpoints: {
 | `pathParams` | `{ name, type }[]` | `[{ name: 'id', type: "s.Brand<string, 'OrderId'>" }]` |
 | `paramsType` | `string` | `'p.GetApiOrdersParams'`, or `'{}'` when there are none |
 | `paramsExpected` / `paramsRequired` | `boolean` | whether there are query parameters, and whether any is required |
-| `requestType` / `responseType` | `string` | `'s.UpdateOrderRequest'`, or `'unknown'` |
+| `requestType` / `responseType` | `string` | `'s.UpdateOrderRequest'`, `'Blob'` for octet-stream, or `'unknown'` |
 | `requestSchemaName` / `responseSchemaName` | `string \| null` | `'UpdateOrderRequest'` when the body is a `$ref` |
 | `bodyExpected` / `bodyReturned` | `boolean` | whether there is a request body, and whether there is a response body |
 | `successStatus` | `string \| null` | `'201'` (the first 2xx) |
@@ -215,10 +215,21 @@ In the generated file, schema types are available as `s.*` and query parameter t
 
 ## Supported OpenAPI
 
-- **Versions**: OpenAPI 3.0, as YAML or JSON. 3.1 isn't supported (for example `type: [string, 'null']`).
-- **Schemas**: `type`, `properties`, `required`, `nullable`, `enum` (with or without `type`), `items`, `$ref`, `allOf` (a parent's `required` applies to its inline members), `oneOf`, `additionalProperties`, `deprecated`, and `x-brand`.
+- **Versions**: OpenAPI 3.0 and 3.1, as YAML or JSON. 3.1 documents are rewritten into the 3.0 form first, so both produce the same output:
+
+  | OpenAPI 3.1 | Generated as |
+  |---|---|
+  | `type: [string, 'null']` | `string \| null` (like 3.0's `nullable: true`) |
+  | `type: [integer, string]` | `number \| string` |
+  | `oneOf` / `anyOf` with `{ type: 'null' }` | `Customer \| null` |
+  | `const: order` | `'order'` |
+  | `prefixItems` (with `items: false`) | a tuple, e.g. `[number, number]`; `items` types the rest |
+  | `application/octet-stream` without `format: binary` | `Blob` |
+
+- **Schemas**: `type`, `properties`, `required`, `nullable`, `enum` (with or without `type`), `const`, `items`, `prefixItems`, `$ref`, `allOf` (a parent's `required` applies to its inline members), `oneOf`, `anyOf` (typed as a union), `additionalProperties`, `deprecated`, and `x-brand`.
+- **Not supported**: `$defs` and `$ref`s outside `#/components/schemas`, `if`/`then`/`else`, `not`, `patternProperties`, `components.pathItems` and webhooks. Validation keywords (`minLength`, `pattern`, `minimum`, …) aren't turned into Zod checks.
 - **Parameters**: path and query, declared on the path or the operation, and `$ref`s to `components.parameters`.
-- **Bodies**: `application/json`. `application/octet-stream` with `format: binary` is typed as `Blob`.
+- **Bodies**: `application/json`; `application/octet-stream` is typed as `Blob`.
 
 ## Development
 
@@ -227,7 +238,7 @@ npm install
 npm test
 ```
 
-The tests generate code from `test/fixtures/x-brand.yaml`, type-check it with `tsc`, and run the generated client against the real runtime with a fake transport.
+The tests generate code from the fixtures in `test/fixtures/` (`x-brand.yaml` for OpenAPI 3.0, `openapi31.yaml` for 3.1), type-check it with `tsc`, and run the generated client and Zod schemas against the real runtime with a fake transport.
 
 ## License
 

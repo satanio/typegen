@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["../.out-31/*.ts", "usage31.ts"]
+}

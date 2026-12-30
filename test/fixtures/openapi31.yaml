@@ -1,0 +1,88 @@
+# OpenAPI 3.1 spellings the generators must understand (see src/normalize.js).
+openapi: 3.1.0
+info:
+  title: OpenAPI 3.1 fixture
+  version: '1'
+paths:
+  /api/orders/{id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            x-brand: OrderId
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /api/orders/{id}/attachment:
+    put:
+      operationId: uploadAttachment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/octet-stream: {}
+      responses:
+        '204':
+          description: Stored
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, kind, note, customer, position, tags, quantity]
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-brand: OrderId
+        kind:
+          const: order
+        note:
+          type: [string, 'null']
+        customer:
+          oneOf:
+            - $ref: '#/components/schemas/Customer'
+            - type: 'null'
+        shipping:
+          anyOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+        position:
+          type: array
+          prefixItems:
+            - type: number
+            - type: number
+          items: false
+        tags:
+          type: array
+          items:
+            type: string
+        quantity:
+          type: [integer, string]
+        example:
+          type: object
+          example:
+            type: [not, a, schema]
+    Customer:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    Address:
+      type: object
+      required: [city]
+      properties:
+        city:
+          type: string

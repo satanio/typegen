@@ -9,6 +9,7 @@ import {
 
 import { generateEndpoints } from './endpoints.js';
 import { generateParamTypes } from './params.js';
+import { normalizeOpenapiDoc } from './normalize.js';
 import { preprocessOpenapiDoc } from './preprocess.js';
 import { generateSchemaTypes } from './schemas.js';
 import { generateZodSchemas } from './zod.js';
@@ -18,7 +19,7 @@ export function generateModules(
 	endpointsConfig = null,
 	{ zod = false, onUnsupported } = {}
 ) {
-	const openapiDoc = preprocessOpenapiDoc(rawOpenapiDoc);
+	const openapiDoc = preprocessOpenapiDoc(normalizeOpenapiDoc(rawOpenapiDoc));
 	const modules = new Map();
 
 	const schemasModule = generateSchemaTypes(openapiDoc);
