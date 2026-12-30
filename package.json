@@ -2,8 +2,7 @@
   "type": "module",
   "name": "@satanio/typegen",
   "version": "4.0.0",
-  "description": "Fork of @adbros/typegen: TypeScript types, Zod schemas and a typed TanStack Query client from OpenAPI 3.0 docs",
-  "author": "Adbros (original), satanio (fork)",
+  "description": "TypeScript types, Zod schemas, branded IDs and a typed TanStack Query client from OpenAPI 3.0 documents",
   "license": "MIT",
   "repository": {
     "type": "git",
