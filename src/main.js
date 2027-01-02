@@ -25,7 +25,7 @@ export async function main() {
 	const openapiDoc = parse(openapiYaml);
 
 	console.log('Generating modules');
-	const modulesMap = generateModules(openapiDoc, config.endpoints ?? null, {
+	const modulesMap = await generateModules(openapiDoc, config.endpoints ?? null, {
 		zod: config.zod ?? false,
 		onUnsupported: message => console.warn(`zod: ${message}`),
 	});

@@ -18,7 +18,7 @@ const fixture = parse(readFileSync(join(here, 'fixtures/x-brand.yaml'), 'utf-8')
 
 const endpointInputs = [];
 const unsupported = [];
-const modules = generateModules(
+const modules = await generateModules(
 	fixture,
 	{
 		renderEach: input => {
@@ -40,7 +40,7 @@ for (const [name, content] of modules) {
 // so relative imports get their `.ts` extension; vue-query and the runtime binding are swapped
 // for test stand-ins in fixtures/client (over the package's real runtime).
 const clientDir = join(here, '.out-client');
-const clientModules = generateModules(
+const clientModules = await generateModules(
 	fixture,
 	createClientRenderer({
 		runtimeModule: './runtime',

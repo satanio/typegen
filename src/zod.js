@@ -25,7 +25,7 @@ const STRING_FORMATS = {
 	uri: 'z.url()',
 };
 
-export function generateZodSchemas(openapiDoc, { onUnsupported = () => {} } = {}) {
+export async function generateZodSchemas(openapiDoc, { onUnsupported = () => {} } = {}) {
 	const schemas = openapiDoc.components?.schemas ?? {};
 	const names = Object.keys(schemas).sort();
 	if (names.length === 0) {

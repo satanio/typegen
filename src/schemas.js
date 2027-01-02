@@ -11,7 +11,7 @@ const BRAND_TYPE =
 	'declare const brand: unique symbol;\n' +
 	`export type ${BRAND_TYPE_NAME}<T, B extends string> = T & { readonly [brand]: B };`;
 
-export function generateSchemaTypes(openapiDoc) {
+export async function generateSchemaTypes(openapiDoc) {
 	const aliases = Object.entries(openapiDoc.components?.schemas ?? {})
 		.sort(byEntryKey)
 		.map(([name, schema]) => generateTypeAlias(name, schema));

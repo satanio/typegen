@@ -9,7 +9,7 @@ import {
 	generateType,
 } from './common.js';
 
-export function generateParamTypes(openapiDoc, schemasGenerated) {
+export async function generateParamTypes(openapiDoc, schemasGenerated) {
 	const aliases = extractEndpoints(openapiDoc)
 		.filter(({ operation }) =>
 			operation.parameters?.some(param => param.in === 'query')

@@ -43,8 +43,8 @@ export function filterRecord(record, predicate) {
 	);
 }
 
-export function formatTs(tsCode, { breakLines = true } = {}) {
-	return format(tsCode, {
+export async function formatTs(tsCode, { breakLines = true } = {}) {
+	return await format(tsCode, {
 		parser: 'babel-ts',
 		singleQuote: true,
 		useTabs: true,

@@ -16,7 +16,7 @@ const fixture = parse(readFileSync(join(here, 'fixtures/openapi31.yaml'), 'utf-8
 
 const endpoints = [];
 const unsupported = [];
-const modules = generateModules(
+const modules = await generateModules(
 	fixture,
 	{
 		renderEach: input => {

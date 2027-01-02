@@ -9,7 +9,7 @@ import {
 	generateType,
 } from './common.js';
 
-export function generateEndpoints(
+export async function generateEndpoints(
 	openapiDoc,
 	schemasGenerated,
 	paramsGenerated,

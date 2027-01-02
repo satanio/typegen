@@ -14,7 +14,7 @@ import { preprocessOpenapiDoc } from './preprocess.js';
 import { generateSchemaTypes } from './schemas.js';
 import { generateZodSchemas } from './zod.js';
 
-export function generateModules(
+export async function generateModules(
 	rawOpenapiDoc,
 	endpointsConfig = null,
 	{ zod = false, onUnsupported } = {}
@@ -22,20 +22,20 @@ export function generateModules(
 	const openapiDoc = preprocessOpenapiDoc(normalizeOpenapiDoc(rawOpenapiDoc));
 	const modules = new Map();
 
-	const schemasModule = generateSchemaTypes(openapiDoc);
+	const schemasModule = await generateSchemaTypes(openapiDoc);
 	if (schemasModule != null) {
 		modules.set(MODULE_NAME_SCHEMAS, schemasModule);
 	}
 
 	// fork: own Zod generator, enabled with `zod: true` in the config.
 	if (zod) {
-		const zodModule = generateZodSchemas(openapiDoc, { onUnsupported });
+		const zodModule = await generateZodSchemas(openapiDoc, { onUnsupported });
 		if (zodModule != null) {
 			modules.set(MODULE_NAME_ZOD, zodModule);
 		}
 	}
 
-	const paramsModule = generateParamTypes(openapiDoc, schemasModule != null);
+	const paramsModule = await generateParamTypes(openapiDoc, schemasModule != null);
 	if (paramsModule != null) {
 		modules.set(MODULE_NAME_PARAMS, paramsModule);
 	}
@@ -43,7 +43,7 @@ export function generateModules(
 	if (endpointsConfig != null) {
 		const { renderEach, renderModule } = endpointsConfig;
 
-		const endpointsModule = generateEndpoints(
+		const endpointsModule = await generateEndpoints(
 			openapiDoc,
 			schemasModule != null,
 			paramsModule != null,
